@@ -2703,42 +2703,7 @@ def eq_aicc(fig):
 
 
 # ==========================================================================
-# 6. the knobs of this course, chosen
-# ==========================================================================
-@figure("knobs_in_practice")
-def knobs_in_practice(fig):
-    ax = canvas(fig)
-    rows = [
-        (r"$\lambda$ in ridge or lasso", BLUE, "cross-validation",
-         "cheap, can fit every $\\lambda$ at once"),
-        (r"$C$, $\gamma$ in an SVM", GOLD, "grid or random search, with CV",
-         "no likelihood, so no information criterion"),
-        (r"$K$ in $k$-means" + "\n" + r"$\varepsilon$, MinPts in DBSCAN", GREEN, "elbow, silhouette, stability",
-         "no likelihood, and no held-out label"),
-        (r"$r$ in NMF", PURPLE, "held-out entries",
-         "cross-validation on a mask"),
-        (r"$K$ in a Gaussian mixture", RED, "BIC / held-out likelihood",
-         "real likelihood, so criteria apply"),
-    ]
-    x = (0.50, 3.05, 5.70)
-    for xi, head in zip(x, ("The knob", "Usual method", "Why")):
-        ax.text(xi, 3.36, head, color=MUTED, fontsize=11.5, va="center")
-    ax.plot([0.42, 8.58], [3.18, 3.18], color=GRID, lw=1.2)
-    for i, (name, color, how, why) in enumerate(rows):
-        y = 2.90 - i * 0.42
-        ax.text(x[0], y, name, color=color, fontsize=11.5, va="center",
-                weight="bold")
-        ax.text(x[1], y, how, color=INK, fontsize=11, va="center")
-        ax.text(x[2], y, why, color=MUTED, fontsize=10.5, va="center")
-        if i:
-            ax.plot([0.42, 8.58], [y + 0.21, y + 0.21], color=LIGHT, lw=1.0)
-    box(ax, 0.80, 0.10, 7.40, 0.40, INK, "", fill="white", lw=1.5)
-    ax.text(W / 2, 0.30, "A likelihood allows AIC and BIC.",
-            ha="center", va="center", color=INK, fontsize=12)
-
-
-# ==========================================================================
-# 7. in practice
+# 6. in practice
 # ==========================================================================
 @figure("method_choice")
 def method_choice(fig):
