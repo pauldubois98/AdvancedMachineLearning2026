@@ -223,10 +223,6 @@ date: Week 8 — Lecture
 
 ![](img/eq_aicc.png)
 
-## How each one is chosen
-
-![](img/knobs_in_practice.png)
-
 ## Which tool, when
 
 ![](img/method_choice.png)

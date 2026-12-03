@@ -745,23 +745,6 @@ $$
 layout: eq
 ---
 
-## How each one is chosen
-
-<table class="vocab">
-<tr><th>The knob</th><th>Usual method</th><th>Why</th></tr>
-<tr><td><b class="hl-blue"><i>λ</i> in ridge or lasso</b></td><td>cross-validation</td><td class="note">cheap, can fit every <i>λ</i> at once</td></tr>
-<tr><td><b class="hl-gold"><i>C</i>, <i>γ</i> in an SVM</b></td><td>grid or random search, with CV</td><td class="note">no likelihood, so no information criterion</td></tr>
-<tr><td><b class="hl-green"><i>K</i> in <i>k</i>-means<br><i>ε</i>, MinPts in DBSCAN</b></td><td>elbow, silhouette, stability</td><td class="note">no likelihood, and no held-out label</td></tr>
-<tr><td><b class="hl-purple"><i>r</i> in NMF</b></td><td>held-out entries</td><td class="note">cross-validation on a mask</td></tr>
-<tr><td><b class="hl-red"><i>K</i> in a Gaussian mixture</b></td><td>BIC / held-out likelihood</td><td class="note">real likelihood, so criteria apply</td></tr>
-</table>
-
-<div class="box mt-6" style="border-color: var(--ink)">A likelihood allows AIC and BIC.</div>
-
----
-layout: eq
----
-
 ## Which tool, when
 
 <table class="vocab">

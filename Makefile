@@ -158,13 +158,12 @@ C08_STEMS := aic_vs_bic bias_variance bo_acquisition bo_loop bo_surrogate \
              kfold_idea knob_dbscan_eps knob_gmm_k knob_kmeans_k \
              knob_nmf_rank knob_recap_supervised knob_recap_unsupervised \
              knob_ridge_lambda knob_rigid_vs_flexible knob_svm_c \
-             knobs_in_practice landscape_1d landscape_2d log_scale loo_vs_k \
-             method_choice more_data optuna_code optuna_history \
-             overfit_underfit poly_orders pruning recall_dbscan \
-             recall_generative recall_gmm recall_kmeans recall_nmf \
-             recall_ridge recall_svm_kernel recall_svm_margin risk_picture \
-             search_compare select_on_test selection_setting svm_sigma \
-             todays_question train_vs_test
+             landscape_1d landscape_2d log_scale loo_vs_k method_choice \
+             more_data optuna_code optuna_history overfit_underfit \
+             poly_orders pruning recall_dbscan recall_generative recall_gmm \
+             recall_kmeans recall_nmf recall_ridge recall_svm_kernel \
+             recall_svm_margin risk_picture search_compare select_on_test \
+             selection_setting svm_sigma todays_question train_vs_test
 
 C08_FIGURES := $(foreach f,$(C08_STEMS),Course08/img/$(f).png)
 
