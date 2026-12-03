@@ -31,9 +31,25 @@ Paul Dubois
 layout: fig
 ---
 
+## Reminder: similarity and the kernel
+
+<RecallSvmKernel />
+
+---
+layout: fig
+---
+
 ## Kernel of SVM
 
 <SvmKnob knob="gamma" />
+
+---
+layout: fig
+---
+
+## Reminder: the margin and its slack
+
+<RecallSvmMargin />
 
 ---
 layout: fig
@@ -47,9 +63,25 @@ layout: fig
 layout: fig
 ---
 
+## Reminder: naive Bayes, LDA, QDA
+
+<RecallGenerative />
+
+---
+layout: fig
+---
+
 ## Naive Bayes, LDA, QDA
 
 <RigidFlexible />
+
+---
+layout: fig
+---
+
+## Reminder: ridge regression
+
+<RecallRidge />
 
 ---
 layout: fig
@@ -63,9 +95,25 @@ layout: fig
 layout: fig
 ---
 
+## Reminder: k-means
+
+<RecallKmeans />
+
+---
+layout: fig
+---
+
 ## k-means
 
 <KmeansKnob />
+
+---
+layout: fig
+---
+
+## Reminder: DBSCAN
+
+<RecallDbscan />
 
 ---
 layout: fig
@@ -79,9 +127,25 @@ layout: fig
 layout: fig
 ---
 
+## Reminder: non-negative matrix factorization
+
+<RecallNmf />
+
+---
+layout: fig
+---
+
 ## Non-negative Matrix Factorization
 
 <NmfRank />
+
+---
+layout: fig
+---
+
+## Reminder: Gaussian mixtures
+
+<RecallGmm />
 
 ---
 layout: fig

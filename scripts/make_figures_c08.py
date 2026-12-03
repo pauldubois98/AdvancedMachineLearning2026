@@ -414,6 +414,423 @@ def _nmf_toy(seed=1, p=30, n=45, r=4, noise=0.05):
 
 
 # ==========================================================================
+# 0. how each model works: the reminder that opens every knob demo
+# ==========================================================================
+@figure("recall_svm_kernel")
+def recall_svm_kernel(fig):
+    """Before the gamma knob: the kernel is a similarity between two points,
+    and it is the only thing the machine ever reads off the data."""
+    from sklearn.svm import SVC
+
+    gamma = 1.0
+    ax = fig.add_axes([0.075, 0.275, 0.335, 0.535])
+    anchor = np.array([0.0, 0.0])
+    gx, gy = np.meshgrid(np.linspace(-2.6, 2.6, 300), np.linspace(-2.0, 2.0, 300))
+    Kf = np.exp(-gamma * ((gx - anchor[0]) ** 2 + (gy - anchor[1]) ** 2))
+    ax.contourf(gx, gy, Kf, levels=np.linspace(0, 1, 21), cmap=G_CMAP, zorder=1)
+    ax.contour(gx, gy, Kf, levels=[0.25, 0.5, 0.75], colors=[BLUE], linewidths=1.0,
+               linestyles=":", zorder=2)
+    ax.plot(*anchor, "o", color=INK, ms=7, mew=0, zorder=4)
+    ax.text(anchor[0] + 0.12, anchor[1] + 0.16, "$x$", color=INK, fontsize=12)
+    for z, lab in (((0.75, 0.45), "$z_1$"), ((1.95, -1.15), "$z_2$")):
+        z = np.array(z)
+        k = float(np.exp(-gamma * ((z - anchor) ** 2).sum()))
+        ax.plot([anchor[0], z[0]], [anchor[1], z[1]], color=INK, lw=1.0, ls="--",
+                zorder=3)
+        ax.plot(*z, "o", color=RED, ms=6, mew=0, zorder=4)
+        ax.text(z[0] + 0.12, z[1] + 0.14, f"{lab}:  $k = {k:.2f}$", color=RED,
+                fontsize=11, va="bottom")
+    ax.set_xlim(-2.6, 2.6)
+    ax.set_ylim(-2.0, 2.0)
+    ax.set_aspect("equal")
+    _bare(ax)
+    ax.set_title("how alike two points are", color=INK, fontsize=11.5, pad=6)
+
+    rng = np.random.default_rng(5)
+    n = 110
+    r_in = rng.normal(0.9, 0.18, n)
+    r_out = rng.normal(2.1, 0.20, n)
+    th = rng.uniform(0, 2 * np.pi, 2 * n)
+    R = np.r_[r_in, r_out]
+    Xc = np.c_[R * np.cos(th), R * np.sin(th)]
+    yc = np.r_[np.zeros(n), np.ones(n)]
+
+    ax2 = fig.add_axes([0.505, 0.275, 0.260, 0.535])
+    sv = SVC(kernel="rbf", C=10.0, gamma=gamma).fit(Xc, yc)
+    cgx, cgy = np.meshgrid(np.linspace(-3.0, 3.0, 260), np.linspace(-3.0, 3.0, 260))
+    Z = sv.decision_function(np.c_[cgx.ravel(), cgy.ravel()]).reshape(cgx.shape)
+    ax2.contourf(cgx, cgy, Z, levels=[-9, 0, 9], colors=["#eaf1f8", "#fbecec"], zorder=1)
+    ax2.contour(cgx, cgy, Z, levels=[0], colors=[INK], linewidths=2.0, zorder=3)
+    ax2.plot(Xc[yc == 0, 0], Xc[yc == 0, 1], "o", color=BLUE, ms=3.2, mew=0, zorder=4)
+    ax2.plot(Xc[yc == 1, 0], Xc[yc == 1, 1], "o", color=RED, ms=3.2, mew=0, zorder=4)
+    ax2.set_xlim(-3.0, 3.0)
+    ax2.set_ylim(-3.0, 3.0)
+    ax2.set_aspect("equal")
+    _bare(ax2)
+    ax2.set_title("no straight line can do this", color=INK, fontsize=11.5, pad=6)
+
+    ax3 = fig.add_axes([0.805, 0.275, 0.165, 0.535])
+    feat = (Xc ** 2).sum(1)
+    jit = rng.uniform(-0.45, 0.45, 2 * n)
+    ax3.plot(jit[yc == 0], feat[yc == 0], "o", color=BLUE, ms=3.2, mew=0)
+    ax3.plot(jit[yc == 1], feat[yc == 1], "o", color=RED, ms=3.2, mew=0)
+    cut = (feat[yc == 0].max() + feat[yc == 1].min()) / 2
+    ax3.axhline(cut, color=INK, lw=2.0)
+    ax3.set_xlim(-1.0, 1.0)
+    ax3.set_xticks([])
+    ax3.set_ylabel(r"$\|x\|^2$", color=INK, fontsize=11)
+    ax3.tick_params(labelsize=9)
+    despine(ax3, keep=("left",))
+    ax3.set_title("but one cut does", color=INK, fontsize=11.5, pad=6)
+
+    ax4 = canvas(fig)
+    note(ax4, "An SVM reads nothing but these similarities, so the right "
+              "kernel makes a curved boundary straight.", y=0.36, size=12)
+
+
+@figure("recall_svm_margin")
+def recall_svm_margin(fig):
+    """Before the C knob: the widest street, and the price of the points that
+    will not stay off it."""
+    from sklearn.svm import SVC
+
+    def street(ax, X, y, C, title, slack, rings=True):
+        m = SVC(kernel="linear", C=C).fit(X, y)
+        w, b = m.coef_[0], m.intercept_[0]
+        nw2 = float(w @ w)
+        xs = np.linspace(-4.6, 4.6, 10)
+        lo = -(w[0] * xs + b + 1.0) / w[1]
+        hi = -(w[0] * xs + b - 1.0) / w[1]
+        ax.fill_between(xs, lo, hi, color="#f0f1f3", zorder=1)
+        for off, ls, lw in ((0.0, "-", 2.2), (1.0, "--", 1.2), (-1.0, "--", 1.2)):
+            ax.plot(xs, -(w[0] * xs + b - off) / w[1], ls, color=INK, lw=lw, zorder=3)
+        ax.plot(X[y == 0, 0], X[y == 0, 1], "o", color=BLUE, ms=4.4, mew=0, zorder=5)
+        ax.plot(X[y == 1, 0], X[y == 1, 1], "o", color=RED, ms=4.4, mew=0, zorder=5)
+        if rings:
+            ax.plot(m.support_vectors_[:, 0], m.support_vectors_[:, 1], "o", ms=11,
+                    mfc="none", mec=GOLD, mew=1.8, zorder=6)
+        if slack:
+            sgn = y * 2 - 1
+            viol = sgn * (X @ w + b) < 1
+            for xi, si in zip(X[viol], sgn[viol]):
+                foot = xi + ((1 - si * (xi @ w + b)) / nw2) * si * w
+                ax.plot([xi[0], foot[0]], [xi[1], foot[1]], color=PURPLE, lw=2.0,
+                        zorder=7)
+                ax.plot(*xi, "o", color=PURPLE, ms=4.4, mew=0, zorder=8)
+        ax.set_xlim(-4.6, 4.6)
+        ax.set_ylim(-3.0, 3.0)
+        ax.set_aspect("equal")
+        _bare(ax)
+        ax.set_title(title, color=INK, fontsize=11.5, pad=6)
+        return m, float(np.maximum(0, 1 - (y * 2 - 1) * (X @ w + b)).sum())
+
+    rng = np.random.default_rng(2)
+    clean = np.vstack([rng.normal([-1.85, -1.0], 0.46, (24, 2)),
+                       rng.normal([1.85, 1.05], 0.46, (24, 2))])
+    yc = np.r_[np.zeros(24), np.ones(24)]
+    rng2 = np.random.default_rng(11)
+    mixed = np.vstack([rng2.normal([-1.00, -0.55], 1.00, (40, 2)),
+                       rng2.normal([1.00, 0.60], 1.00, (40, 2))])
+    ym = np.r_[np.zeros(40), np.ones(40)]
+
+    ax = fig.add_axes([0.075, 0.275, 0.385, 0.535])
+    m1, _ = street(ax, clean, yc, 10.0, "separable: take the widest street", False)
+    ax2 = fig.add_axes([0.540, 0.275, 0.385, 0.535])
+    _, xi = street(ax2, mixed, ym, 1.0, "overlapping: someone has to pay", True,
+                   rings=False)
+
+    ax3 = canvas(fig)
+    width = 2 / float(np.sqrt(m1.coef_[0] @ m1.coef_[0]))
+    ax3.text(2.45, 0.62, f"the street is $2/\\|w\\| = {width:.2f}$ wide, and "
+                         f"only the ringed points hold it",
+             ha="center", va="center", color=GOLD, fontsize=11)
+    ax3.text(6.85, 0.62, f"each purple stub is one point's slack $\\xi_i$; "
+                         f"they add up to {xi:.1f}",
+             ha="center", va="center", color=PURPLE, fontsize=11)
+    note(ax3, r"minimise  $\frac{1}{2}\|w\|^2 + C \sum_i \xi_i$   —   "
+              r"$C$ is what one unit of slack costs, and that is the next knob",
+         y=0.22, size=12)
+
+
+@figure("recall_generative")
+def recall_generative(fig):
+    """Before the naive Bayes / LDA / QDA knob: all three model p(x | class),
+    and differ only in the covariances they are allowed."""
+    from sklearn.discriminant_analysis import (
+        LinearDiscriminantAnalysis as _LDA,
+        QuadraticDiscriminantAnalysis as _QDA,
+    )
+    from sklearn.naive_bayes import GaussianNB
+
+    rng = np.random.default_rng(4)
+    S0 = np.array([[0.75, 0.45], [0.45, 0.45]])
+    S1 = np.array([[0.45, -0.30], [-0.30, 0.80]])
+    X = np.vstack([rng.multivariate_normal([-1.1, -0.5], S0, 70),
+                   rng.multivariate_normal([1.2, 0.6], S1, 70)])
+    y = np.r_[np.zeros(70), np.ones(70)]
+
+    def shapes(name):
+        """The covariance each method ends up using, per class."""
+        if name == "naive Bayes":
+            return [np.diag(X[y == k].var(axis=0)) for k in (0, 1)]
+        if name == "LDA":
+            pooled = sum(np.cov(X[y == k].T) * (X[y == k].shape[0] - 1)
+                         for k in (0, 1)) / (len(X) - 2)
+            return [pooled, pooled]
+        return [np.cov(X[y == k].T) for k in (0, 1)]
+
+    models = (("naive Bayes", GaussianNB, "axis-aligned, per class"),
+              ("LDA", _LDA, "one shape, shared"),
+              ("QDA", _QDA, "one shape per class"))
+    gx, gy = np.meshgrid(np.linspace(-3.6, 3.6, 240),
+                         np.linspace(-2.9, 2.9, 240))
+    G = np.c_[gx.ravel(), gy.ravel()]
+    for i, (name, Model, sub) in enumerate(models):
+        a = fig.add_axes([0.055 + i * 0.315, 0.275, 0.265, 0.535])
+        Z = Model().fit(X, y).predict(G).reshape(gx.shape)
+        a.contour(gx, gy, Z, levels=[0.5], colors=[INK], linewidths=1.8,
+                  zorder=3)
+        a.plot(X[y == 0, 0], X[y == 0, 1], "o", color=BLUE, ms=3.4, mew=0,
+               alpha=0.65, zorder=2)
+        a.plot(X[y == 1, 0], X[y == 1, 1], "o", color=RED, ms=3.4, mew=0,
+               alpha=0.65, zorder=2)
+        for k, color in ((0, BLUE), (1, RED)):
+            ellipse(a, X[y == k].mean(axis=0), shapes(name)[k], color,
+                    nsig=(1.6,), lw=2.0)
+        a.set_xlim(-3.6, 3.6)
+        a.set_ylim(-2.9, 2.9)
+        _bare(a)
+        a.set_title(name, color=INK, fontsize=12.5, pad=6)
+        a.text(0.5, -0.10, sub, transform=a.transAxes, ha="center", va="top",
+               color=MUTED, fontsize=10.5)
+
+    ax = canvas(fig)
+    note(ax, "Each one fits a density per class and then applies Bayes' "
+             "rule. The only difference is which covariance it may use.",
+         y=0.38, size=12)
+
+
+@figure("recall_ridge")
+def recall_ridge(fig):
+    """Before the ridge knob: squared residuals, plus a price on the
+    coefficients."""
+    x, t = _sin_data(12, seed=6, noise=0.25)
+    g = np.linspace(0, 1, 400)
+
+    ax = fig.add_axes([0.075, 0.30, 0.325, 0.50])
+    w = _poly_fit(x, t, 5)
+    ax.plot(g, _poly_eval(w, g), color=BLUE, lw=2.2, zorder=3)
+    for xi, ti in zip(x, t):
+        ax.plot([xi, xi], [ti, _poly_eval(w, np.array([xi]))[0]], color=RED,
+                lw=1.4, zorder=2)
+    ax.plot(x, t, "o", color=INK, ms=4.5, mfc="white", mew=1.3, zorder=4)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    despine(ax)
+    ax.set_title("least squares: shorten the red sticks", color=INK,
+                 fontsize=11.5, pad=6)
+
+    lams = np.logspace(-9, 1, 60)
+    paths = np.array([_poly_fit(x, t, 5, lam) for lam in lams])
+    ax2 = fig.add_axes([0.545, 0.30, 0.345, 0.50])
+    for j in range(1, paths.shape[1]):
+        ax2.plot(lams, paths[:, j], color=PURPLE, lw=1.6, alpha=0.85)
+    ax2.axhline(0, color=GRID, lw=1.0)
+    ax2.set_xscale("log")
+    ax2.set_xlabel(r"$\lambda$", color=INK, fontsize=11)
+    ax2.set_ylabel("coefficients", color=INK, fontsize=10.5)
+    ax2.tick_params(labelsize=9)
+    despine(ax2, keep=("left", "bottom"))
+    ax2.set_title("ridge: pay for large coefficients", color=PURPLE,
+                  fontsize=11.5, pad=6)
+
+    ax3 = canvas(fig)
+    note(ax3, r"minimise  $\|t - Xw\|^2 + \lambda\,\|w\|^2$   —   "
+              r"$\lambda$ buys smoothness with bias, and nothing is ever "
+              r"exactly zero", y=0.40, size=12.5)
+
+
+@figure("recall_kmeans")
+def recall_kmeans(fig):
+    """Before the K knob: the two steps k-means alternates."""
+    X, _ = _gmm_blobs(seed=5, n=320)
+    start = np.array([[-1.9, -1.4], [-1.2, 1.9], [1.9, -0.4]])
+
+    def assign(C):
+        d = ((X[:, None, :] - C[None, :, :]) ** 2).sum(-1)
+        return d.argmin(1)
+
+    lab1 = assign(start)
+    mid = np.array([X[lab1 == k].mean(axis=0) for k in range(3)])
+    lab2 = assign(mid)
+    final = mid.copy()
+    for _ in range(40):
+        lab = assign(final)
+        final = np.array([X[lab == k].mean(axis=0) for k in range(3)])
+    labf = assign(final)
+
+    steps_ = ((start, lab1, "1. assign each point\nto the nearest centre"),
+              (mid, lab1, "2. move each centre\nto the mean of its points"),
+              (final, labf, "repeat until nothing\nmoves"))
+    for i, (C, lab, cap) in enumerate(steps_):
+        a = fig.add_axes([0.065 + i * 0.315, 0.305, 0.265, 0.505])
+        a.scatter(X[:, 0], X[:, 1], c=[COMP[j] for j in lab], s=9,
+                  edgecolors="none", alpha=0.6, zorder=2)
+        a.plot(C[:, 0], C[:, 1], "X", color=INK, ms=11, mew=0, zorder=4)
+        if i == 1:
+            for p, q in zip(start, mid):
+                arrow(a, p, q, color=INK, lw=1.4)
+        a.set_xlim(-3.6, 3.4)
+        a.set_ylim(-2.9, 2.9)
+        a.set_aspect("equal")
+        _bare(a)
+        a.text(0.5, -0.06, cap, transform=a.transAxes, ha="center", va="top",
+               color=INK, fontsize=10.5, linespacing=1.5)
+
+    ax = canvas(fig)
+    note(ax, "Every round lowers the same number: the total squared distance "
+             "from each point to its centre.", y=0.30, size=12)
+
+
+@figure("recall_dbscan")
+def recall_dbscan(fig):
+    """Before the eps knob: core points, reachability, and noise."""
+    rng = np.random.default_rng(1)
+    blob = rng.normal([-2.35, 0.10], 0.52, (48, 2))
+    tt = np.linspace(0, 2.7, 34)
+    band = np.c_[0.35 + tt * 1.05 + rng.normal(0, 0.07, 34),
+                 0.45 * np.sin(tt) - 0.15 + rng.normal(0, 0.07, 34)]
+    noise = np.array([[-0.75, 1.15], [-1.05, -1.25], [1.45, 1.20],
+                      [3.30, 0.95], [0.05, -1.30]])
+    X = np.vstack([blob, band, noise])
+
+    eps, minpts = 0.45, 5
+    d = np.sqrt(((X[:, None, :] - X[None, :, :]) ** 2).sum(-1))
+    nn = (d <= eps).sum(1) - 1
+    core = nn >= minpts
+    border = (~core) & ((d <= eps) & core[None, :]).any(1)
+    out = ~core & ~border
+
+    ax = fig.add_axes([0.050, 0.235, 0.605, 0.575])
+    for i in np.where(core)[0]:
+        for j in np.where(core)[0]:
+            if i < j and d[i, j] <= eps:
+                ax.plot(X[[i, j], 0], X[[i, j], 1], color="#d6e2ee", lw=1.0,
+                        zorder=1)
+    ax.plot(X[core, 0], X[core, 1], "o", color=BLUE, ms=5, mew=0, zorder=3)
+    ax.plot(X[border, 0], X[border, 1], "o", color=BLUE, ms=5, mfc="white",
+            mew=1.5, zorder=3)
+    ax.plot(X[out, 0], X[out, 1], "o", color=MUTED, ms=5, mew=0, zorder=3)
+    # a core point out on the thin band, where the disc is readable
+    cand = [i for i in range(len(blob), len(blob) + len(tt)) if core[i]]
+    pick = cand[len(cand) // 2]
+    ax.add_patch(Circle(X[pick], eps, facecolor="#eaf1f8", edgecolor=GOLD,
+                        lw=1.8, zorder=2))
+    ax.plot(*X[pick], "o", color=GOLD, ms=6, mew=0, zorder=4)
+    lone = len(X) - 2
+    ax.add_patch(Circle(X[lone], eps, facecolor="none", edgecolor=MUTED,
+                        lw=1.4, ls=":", zorder=2))
+    ax.set_xlim(-3.95, 3.80)
+    ax.set_ylim(-1.60, 1.60)
+    ax.set_aspect("equal")
+    _bare(ax)
+
+    ax2 = canvas(fig)
+    ax2.plot([6.20, 6.20], [0.55, 3.05], color=GRID, lw=1.2)
+    column(ax2, 6.45, 3.00, 2.4, "two numbers, no $K$", [
+        r"$\varepsilon$: how far counts as near",
+        "minPts: how many neighbours\nmake a point a core point",
+    ], GOLD, leading=0.30, item_size=11)
+    column(ax2, 6.45, 1.68, 2.4, "then follow the links", [
+        "core points within $\\varepsilon$ join up",
+        "their neighbours come along",
+        "whatever is never reached\nis noise, not a cluster",
+    ], BLUE, leading=0.27, item_size=11)
+    note(ax2, f"the gold disc holds {int(nn[pick])} neighbours, so its centre "
+              f"is a core point; the dotted one holds none",
+         y=0.26, size=10.5, x=2.95)
+
+
+@figure("recall_nmf")
+def recall_nmf(fig):
+    """Before the rank knob: X is approximated by a product of two
+    non-negative matrices, and r is the width of the join."""
+    X, _ = _nmf_toy(seed=1, p=30, n=45, r=4)
+    Wm, Hm = _nmf_mu(X, 4, iters=300, seed=0)
+    # a few huge entries would otherwise wash every cell out to white
+    vmax = float(np.quantile(X, 0.88))
+
+    ax = canvas(fig)
+    _matrix(ax, 0.55, 1.05, 1.85, 1.75, BLUE, G_CMAP, M=X, label="$X$",
+            shape="$p \\times n$  (observed)", vmax=vmax)
+    ax.text(2.82, 1.92, r"$\approx$", ha="center", va="center", color=INK,
+            fontsize=26)
+    _matrix(ax, 3.25, 1.05, 0.85, 1.75, PURPLE, P_CMAP, M=Wm, label="$W$",
+            shape="$p \\times r$  (the parts)",
+            vmax=float(np.quantile(Wm, 0.88)))
+    ax.text(4.42, 1.92, r"$\times$", ha="center", va="center", color=INK,
+            fontsize=22)
+    _matrix(ax, 4.75, 1.85, 1.85, 0.95, GREEN, G_CMAP, M=Hm, label="$H$",
+            shape="$r \\times n$  (the amounts)",
+            vmax=float(np.quantile(Hm, 0.88)))
+
+    ax.plot([7.05, 7.05], [0.85, 3.05], color=GRID, lw=1.2)
+    column(ax, 7.30, 2.98, 1.6, "every entry $\\geq 0$", [
+        "so a part can only be\nadded, never subtracted",
+        "which is why the parts\nlook like pieces of the\nthing itself",
+    ], GOLD, leading=0.27, item_size=10.5)
+    note(ax, "Each column of $X$ is rebuilt as a non-negative mixture of the "
+             "same $r$ parts — and $r$ is the knob.", y=0.42, size=12)
+
+
+@figure("recall_gmm")
+def recall_gmm(fig):
+    """Before the K knob of the mixture: a weighted sum of Gaussians, fitted
+    by EM, where every point belongs a little to every component."""
+    from sklearn.mixture import GaussianMixture
+    X, _ = _gmm_blobs(seed=5, n=420)
+    gm = GaussianMixture(3, covariance_type="full", random_state=0).fit(X)
+    R = gm.predict_proba(X)
+
+    ax = fig.add_axes([0.065, 0.300, 0.345, 0.520])
+    cols = np.array([to_rgb(COMP[k]) for k in range(3)])
+    ax.scatter(X[:, 0], X[:, 1], c=np.clip(R @ cols, 0, 1), s=11,
+               edgecolors="none", alpha=0.85, zorder=2)
+    for k in range(3):
+        ellipse(ax, gm.means_[k], gm.covariances_[k], COMP[k], nsig=(1.0, 2.0),
+                lw=1.8)
+    ax.set_xlim(-3.6, 3.4)
+    ax.set_ylim(-2.9, 2.9)
+    ax.set_aspect("equal")
+    _bare(ax)
+    ax.set_title("every point belongs a little to each", color=INK,
+                 fontsize=11.5, pad=6)
+
+    ax2 = fig.add_axes([0.555, 0.300, 0.355, 0.520])
+    g = np.linspace(-4.0, 3.8, 500)
+    total = np.zeros_like(g)
+    for k in range(3):
+        mu = gm.means_[k, 0]
+        sd = np.sqrt(gm.covariances_[k, 0, 0])
+        comp = gm.weights_[k] * np.exp(-0.5 * ((g - mu) / sd) ** 2) / (
+            sd * np.sqrt(2 * np.pi))
+        total += comp
+        ax2.fill_between(g, comp, color=COMP[k], alpha=0.22, zorder=2)
+        ax2.plot(g, comp, color=COMP[k], lw=1.6, zorder=3)
+    ax2.plot(g, total, color=INK, lw=2.4, zorder=4)
+    ax2.set_xticks([])
+    ax2.set_yticks([])
+    despine(ax2)
+    ax2.set_title("the black curve is the sum of the three", color=INK,
+                  fontsize=11.5, pad=6)
+
+    ax3 = canvas(fig)
+    note(ax3, "EM alternates the two: share every point out between the "
+              "components, then refit each component to its share.",
+         y=0.36, size=12)
+
+
+# ==========================================================================
 # 1. the question
 # ==========================================================================
 @figure("selection_setting")

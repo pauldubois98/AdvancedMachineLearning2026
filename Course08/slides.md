@@ -8,32 +8,64 @@ subtitle: |
   Paul Dubois
 date: Week 8 — Lecture
 ---
+## Reminder: similarity and the kernel
+
+![](img/recall_svm_kernel.png)
+
 ## Kernel of SVM
 
 ![](img/svm_sigma.png)
+
+## Reminder: the margin and its slack
+
+![](img/recall_svm_margin.png)
 
 ## Kernel of SVM
 
 ![](img/knob_svm_c.png)
 
+## Reminder: naive Bayes, LDA, QDA
+
+![](img/recall_generative.png)
+
 ## Naive Bayes, LDA, QDA
 ![](img/knob_rigid_vs_flexible.png)
+
+## Reminder: ridge regression
+
+![](img/recall_ridge.png)
 
 ## Ridge regression
 
 ![](img/knob_ridge_lambda.png)
 
+## Reminder: k-means
+
+![](img/recall_kmeans.png)
+
 ## k-means
 
 ![](img/knob_kmeans_k.png)
+
+## Reminder: DBSCAN
+
+![](img/recall_dbscan.png)
 
 ## DBSCAN
 
 ![](img/knob_dbscan_eps.png)
 
+## Reminder: non-negative matrix factorization
+
+![](img/recall_nmf.png)
+
 ## Non-negative Matrix Factorization
 
 ![](img/knob_nmf_rank.png)
+
+## Reminder: Gaussian mixtures
+
+![](img/recall_gmm.png)
 
 ## Gaussian mixture
 

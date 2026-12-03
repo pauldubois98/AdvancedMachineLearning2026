@@ -11,6 +11,8 @@ import { INK } from '../lib/theme'
 export interface Ell { mu: Pt; S: Cov; color: string; nsig?: number[]; width?: number; dash?: number[] }
 export interface Marker { at: Pt; color: string; shape?: 'x' | 'star' | 'dot' | 'ring'; size?: number }
 export interface Level { f: (x: number, y: number) => number; level: number; color: string; width?: number; dash?: number[] }
+/** a straight stub in data coordinates: the slack of one point, a residual */
+export interface Seg { x0: number; y0: number; x1: number; y1: number; color?: string; width?: number }
 
 const props = withDefaults(
   defineProps<{
@@ -25,6 +27,8 @@ const props = withDefaults(
     fieldColor?: (v: number) => [number, number, number]
     fieldRes?: number
     levels?: Level[]
+    segments?: Seg[]
+    segmentColor?: string
     domain: Domain
     equal?: boolean
     axes?: boolean
@@ -37,7 +41,8 @@ const props = withDefaults(
   }>(),
   {
     X: () => [], colors: INK, size: 3, alpha: 0.85, ellipses: () => [], markers: () => [],
-    field: null, fieldRes: 120, levels: () => [], equal: true, axes: false,
+    field: null, fieldRes: 120, levels: () => [], segments: () => [], segmentColor: INK,
+    equal: true, axes: false,
     xLabel: '', yLabel: '', title: '', titleColor: INK, caption: '', pickable: false,
   },
 )
@@ -109,6 +114,21 @@ function draw() {
     ctx.fill()
   })
   ctx.restore()
+
+  for (const g of props.segments) {
+    ctx.save()
+    ctx.strokeStyle = g.color ?? props.segmentColor
+    ctx.lineWidth = g.width ?? 2
+    ctx.beginPath()
+    ctx.moveTo(sx(g.x0), sy(g.y0))
+    ctx.lineTo(sx(g.x1), sy(g.y1))
+    ctx.stroke()
+    ctx.fillStyle = g.color ?? props.segmentColor
+    ctx.beginPath()
+    ctx.arc(sx(g.x0), sy(g.y0), r, 0, 2 * Math.PI)
+    ctx.fill()
+    ctx.restore()
+  }
 
   // ellipses, in data units: the transform maps data to pixels
   const ux = w / (x1 - x0)
@@ -228,7 +248,7 @@ onMounted(() => {
   if (canvas.value) ro.observe(canvas.value)
 })
 onBeforeUnmount(() => ro?.disconnect())
-watch(() => [props.X, props.colors, props.ellipses, props.markers, props.field, props.levels, props.domain, props.size], schedule)
+watch(() => [props.X, props.colors, props.ellipses, props.markers, props.field, props.levels, props.segments, props.domain, props.size], schedule)
 </script>
 
 <template>

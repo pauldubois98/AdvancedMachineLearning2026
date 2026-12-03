@@ -187,9 +187,21 @@ export function twoGauss(nPer: number, seed: number): Labelled {
 
 export type GaussKind = 'nb' | 'lda' | 'qda'
 
-/** naive Bayes, LDA or QDA in two dimensions: the log-odds of class 1 */
-export function gaussFit(d: Labelled, kind: GaussKind): (x: number, y: number) => number {
-  const stats = [0, 1].map((c) => {
+/** The mean and the covariance each of the three ends up using, per class:
+ *  what the reminder slide draws as an ellipse. */
+export function gaussShapes(d: Labelled, kind: GaussKind): { m: number[]; S: Cov }[] {
+  const st = gaussStats(d)
+  if (kind === 'lda') {
+    const N = st[0].n + st[1].n
+    const T = [0, 1, 2].map((j) => (st[0].n * st[0].S[j] + st[1].n * st[1].S[j]) / N) as Cov
+    return st.map((s) => ({ m: s.m, S: T }))
+  }
+  if (kind === 'nb') return st.map((s) => ({ m: s.m, S: [s.S[0], 0, s.S[2]] as Cov }))
+  return st.map((s) => ({ m: s.m, S: s.S }))
+}
+
+function gaussStats(d: Labelled) {
+  return [0, 1].map((c) => {
     const P = d.X.filter((_, i) => d.y[i] === c)
     const n = P.length
     const m = [P.reduce((a, p) => a + p[0], 0) / n, P.reduce((a, p) => a + p[1], 0) / n]
@@ -197,6 +209,11 @@ export function gaussFit(d: Labelled, kind: GaussKind): (x: number, y: number) =
     for (const p of P) { a += (p[0] - m[0]) ** 2; b += (p[0] - m[0]) * (p[1] - m[1]); cc += (p[1] - m[1]) ** 2 }
     return { n, m, S: [a / n, b / n, cc / n] as Cov }
   })
+}
+
+/** naive Bayes, LDA or QDA in two dimensions: the log-odds of class 1 */
+export function gaussFit(d: Labelled, kind: GaussKind): (x: number, y: number) => number {
+  const stats = gaussStats(d)
   const N = stats[0].n + stats[1].n
   let covs: Cov[]
   if (kind === 'lda') {
@@ -286,7 +303,16 @@ export function nmfToy(seed: number, p: number, n: number, r: number, noise: num
 }
 
 /** multiplicative updates on the entries where mask = 1; returns W H */
+/** The reconstruction alone: what the rank knob scores. */
 export function nmfMasked(X: Mat, r: number, iters: number, seed: number, mask: Float64Array): Float64Array {
+  return nmfFactors(X, r, iters, seed, mask).R
+}
+
+/** The same multiplicative updates, keeping the two factors: the reminder
+ *  slide draws W and H themselves, not just their product. */
+export function nmfFactors(
+  X: Mat, r: number, iters: number, seed: number, mask: Float64Array,
+): { W: Float64Array; H: Float64Array; R: Float64Array } {
   const { p, n, v } = X
   const rng = new Rng(seed)
   let mean = 0
@@ -325,7 +351,7 @@ export function nmfMasked(X: Mat, r: number, iters: number, seed: number, mask: 
     }
   }
   recon()
-  return R
+  return { W, H, R }
 }
 
 // ---------------------------------------------------------------------------
