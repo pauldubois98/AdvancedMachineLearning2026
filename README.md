@@ -56,6 +56,7 @@ DCE: You are allowed to use compute clusters from the DCE, more informations [he
 - Session 8:
   - [Slides (.pptx)](Course08/slides.pptx)
   - [Slides - interactive](https://pauldubois98.github.io/AdvancedMachineLearning2026/Course08/interactive.html)
+  - [Notebook](Course08/lab8.ipynb)
 - Session 9 (optional):
   - [Slides (.pptx)](Course09/slides.pptx)
   - [Slides - interactive](https://pauldubois98.github.io/AdvancedMachineLearning2026/Course09/interactive.html)
